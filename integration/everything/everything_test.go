@@ -25,8 +25,6 @@ import (
 	"github.com/obot-platform/mmmcp/toolsearch"
 )
 
-const everythingPackage = "@modelcontextprotocol/server-everything@2026.8.18"
-
 func TestEverythingServerIntegration(t *testing.T) {
 	mmmcpBinary := os.Getenv("MMMCP_TEST_BINARY")
 	if mmmcpBinary == "" {
@@ -39,9 +37,9 @@ func TestEverythingServerIntegration(t *testing.T) {
 	if _, err := os.Stat(mmmcpBinary); err != nil {
 		t.Fatalf("stat mmmcp binary: %v", err)
 	}
-	npx, err := exec.LookPath("npx")
+	command, commandArgs, err := everythingCommand(os.Getenv("MMMCP_TEST_EVERYTHING_ENTRYPOINT"))
 	if err != nil {
-		t.Fatal("npx is required for the Everything server integration test")
+		t.Fatal(err)
 	}
 
 	testDir := t.TempDir()
@@ -51,7 +49,7 @@ func TestEverythingServerIntegration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	everything := startProcess(npx, "-y", everythingPackage, "streamableHttp")
+	everything := startProcess(command, append(commandArgs, "streamableHttp")...)
 	everything.cmd.Env = append(os.Environ(), "PORT="+everythingPort, "npm_config_cache="+npmCache)
 	everything.start(t)
 	defer everything.stop(t)
@@ -74,10 +72,10 @@ servers:
   - name: everything-stdio
     prefix: stdio
     command: %s
-    args: [%s, %s]
+    args: %s
     env:
       npm_config_cache: %s
-`, toolSearch, quote(frontendAddress), quote("http://"+everythingAddress+"/mcp"), quote(npx), quote("-y"), quote(everythingPackage), quote(npmCache))
+`, toolSearch, quote(frontendAddress), quote("http://"+everythingAddress+"/mcp"), quote(command), everythingArguments(commandArgs), quote(npmCache))
 			if err := os.WriteFile(configPath, []byte(config), 0o600); err != nil {
 				t.Fatal(err)
 			}
