@@ -3,7 +3,6 @@ package http
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
@@ -69,5 +68,5 @@ func authorizationErrorFromResponse(resp *http.Response, server config.Server) e
 		return errors.Join(result...)
 	}
 
-	return fmt.Errorf("component HTTP request failed: %d", resp.StatusCode)
+	return &component.HTTPError{Component: server.Name, StatusCode: resp.StatusCode}
 }

@@ -90,6 +90,9 @@ func (c *Composite) selectFrontendImplementation(next http.Handler) http.Handler
 			if logger := c.serverOptions.Logger; logger != nil {
 				logger.ErrorContext(r.Context(), "resolving frontend identity", "error", err)
 			}
+			if respond := c.serverOptions.DiscoveryErrorResponse; respond != nil && respond(w, r, err) {
+				return
+			}
 			c.captureAuthorizationError(r.Context(), nil, err)
 			http.Error(w, "frontend identity unavailable", http.StatusInternalServerError)
 			return

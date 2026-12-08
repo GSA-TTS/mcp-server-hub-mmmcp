@@ -5,12 +5,26 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/obot-platform/mmmcp/component"
 	"github.com/obot-platform/mmmcp/config"
 )
 
 type authorizationResponseBody struct {
 	read   bool
 	closed bool
+}
+
+func TestPlainRejectionClosesWithoutReading(t *testing.T) {
+	body := &authorizationResponseBody{}
+	resp := &http.Response{StatusCode: http.StatusForbidden, Header: make(http.Header), Body: body}
+	err := (authorizationErrorHandler{server: config.Server{Name: "fixed"}}).Authorize(t.Context(), nil, resp)
+	var rejection *component.HTTPError
+	if !errors.As(err, &rejection) || rejection.StatusCode != http.StatusForbidden {
+		t.Fatal("plain rejection lost status")
+	}
+	if body.read || !body.closed {
+		t.Fatal("rejection must close without reading its body")
+	}
 }
 
 func (b *authorizationResponseBody) Read([]byte) (int, error) {

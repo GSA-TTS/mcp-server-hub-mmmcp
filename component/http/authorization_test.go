@@ -19,6 +19,32 @@ type failingOAuthHandler struct {
 	err error
 }
 
+func TestFactoryPlainForbiddenIsNotOAuth(t *testing.T) {
+	for _, challenge := range []string{"", `Basic realm="legacy"`, `Bearer error="invalid_token"`, `Bearer scope="unterminated`} {
+		t.Run(challenge, func(t *testing.T) {
+			upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("WWW-Authenticate", challenge)
+				http.Error(w, "untrusted diagnostic body", http.StatusForbidden)
+			}))
+			t.Cleanup(upstream.Close)
+			factory := componenthttp.NewFactory(componenthttp.FactoryOptions{})
+			t.Cleanup(func() {
+				if err := factory.Close(); err != nil {
+					t.Error(err)
+				}
+			})
+			_, err := factory.Discover(t.Context(), config.Server{Name: "fixed", URL: upstream.URL})
+			var rejection *component.HTTPError
+			if !errors.As(err, &rejection) || rejection.StatusCode != http.StatusForbidden || rejection.Component != "fixed" {
+				t.Fatalf("error = %v, want typed non-OAuth 403", err)
+			}
+			if len(component.AuthorizationErrors(err)) != 0 {
+				t.Fatal("plain 403 became OAuth")
+			}
+		})
+	}
+}
+
 func TestFactoryReturnsAuthorizationError(t *testing.T) {
 	tests := []struct {
 		name             string

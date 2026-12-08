@@ -37,6 +37,14 @@ type Options struct {
 	// AuthorizationResponse converts captured upstream challenges before response headers commit.
 	AuthorizationResponse func(nethttp.ResponseWriter, *nethttp.Request, []*component.AuthorizationError)
 
+	// DiscoveryErrorResponse optionally handles request-time frontend discovery
+	// failures before headers commit. Return true only after writing the complete
+	// response; return false without modifying the writer to retain the default
+	// behavior, including OAuth challenge translation. It receives the full joined
+	// error, which must not be copied into a user-facing response without sanitizing.
+	// It does not handle New failures or errors after discovery succeeds.
+	DiscoveryErrorResponse func(nethttp.ResponseWriter, *nethttp.Request, error) bool
+
 	// LookupEnv supplies the allow-listed baseline for command components.
 	LookupEnv func(string) (string, bool)
 
